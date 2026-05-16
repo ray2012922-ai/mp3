@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>數學大挑戰</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* 核心配色與背景 */
+        :root {
+            --bg-deep: #0f172a;
+            --accent-cyan: #22d3ee;
+            --accent-gold: #fbbf24;
+            --accent-red: #f43f5e;
+            --accent-green: #10b981;
+        }
+
+        body {
+            background-color: var(--bg-deep);
+            color: #f8fafc;
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            overflow-x: hidden;
+        }
+
+        /* 幾何背景裝飾 */
+        .grid-bg {
+            background-image: linear-gradient(rgba(34, 211, 238, 0.05) 1px, transparent 1px),
+                              linear-gradient(90deg, rgba(34, 211, 238, 0.05) 1px, transparent 1px);
+            background-size: 50px 50px;
+            position: fixed;
+            inset: 0;
+            z-index: -1;
+        }
+
+        /* 答錯震動特效 */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-8px); }
+            40% { transform: translateX(8px); }
+            60% { transform: translateX(-8px); }
+            80% { transform: translateX(8px); }
+        }
+        .animate-shake { animation: shake 0.4s cubic-bezier(.36,.07,.19,.97) both; }
+
+        /* 答對發光特效 */
+        .glow-correct {
+            box-shadow: 0 0 20px rgba(16, 185, 129, 0.6);
+            border-color: var(--accent-green) !important;
+        }
+
+        /* MathML 樣式優化 */
+        math {
+            font-size: 1.2em;
+        }
+
+        .option-btn:disabled {
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center p-4 md:p-8">
+
+    <div class="grid-bg"></div>
+
+    <!-- 頂部資訊列 -->
+    <header class="w-full max-w-4xl flex justify-between items-end mb-8 border-b border-cyan-900/50 pb-4">
+        <div>
+            <div class="flex items-center gap-2 mb-1">
+                <span class="w-3 h-3 bg-cyan-500 rounded-full animate-pulse"></span>
+                <span class="text-cyan-400 text-xs font-bold tracking-widest uppercase">Math Lab System</span>
+            </div>
+            <h1 class="text-3xl md:text-4xl font-black text-white tracking-tight">數學大挑戰</h1>
+        </div>
+        <div class="text-right">
+            <div class="text-slate-400 text-xs font-bold mb-1 uppercase tracking-tighter">Current Score</div>
+            <div id="score" class="text-4xl font-mono font-bold text-amber-400 drop-shadow-md">000</div>
+        </div>
+    </header>
+
+    <main class="w-full max-w-2xl">
+        <!-- 測驗主容器 -->
+        <section id="quiz-container" class="bg-slate-800/50 backdrop-blur-md border border-slate-700 rounded-2xl p-6 md:p-10 shadow-2xl relative overflow-hidden">
+            
+            <!-- 進度提示 -->
+            <div class="flex justify-between items-center mb-6">
+                <div id="question-index" class="text-cyan-400 font-mono text-sm font-bold">STAGE: 01 / 15</div>
+                <div id="level-badge" class="px-3 py-1 rounded text-[10px] font-black uppercase tracking-widest border">Basic</div>
+            </div>
+
+            <!-- 進度條 -->
+            <div class="w-full h-1.5 bg-slate-900 rounded-full mb-10 overflow-hidden">
+                <div id="progress-bar" class="h-full bg-cyan-500 transition-all duration-500 shadow-[0_0_10px_#06b6d4]" style="width: 0%"></div>
+            </div>
+
+            <!-- 題目區 -->
+            <div class="mb-10 min-h-[100px] flex items-center">
+                <div id="question-text" class="text-2xl md:text-3xl font-medium leading-relaxed text-slate-100">
+                    <!-- 題目內容 -->
+                </div>
+            </div>
+
+            <!-- 選項區 -->
+            <div id="options" class="grid gap-4">
+                <!-- 選項按鈕 -->
+            </div>
+
+            <!-- 解答面板 -->
+            <div id="explanation-panel" class="hidden mt-8 p-5 bg-slate-900/80 border-l-4 border-amber-500 rounded-r-xl">
+                <h4 class="text-amber-500 font-bold text-sm mb-2">● 解題線索分析</h4>
+                <p id="explanation-text" class="text-slate-300 text-base leading-relaxed"></p>
+            </div>
+
+            <!-- 控制鈕 -->
+            <button id="next-btn" class="hidden w-full mt-8 py-4 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-black rounded-xl text-lg transition-all transform hover:scale-[1.02] active:scale-95 shadow-lg">
+                NEXT CHALLENGE ❯
+            </button>
+        </section>
+
+        <!-- 結算容器 -->
+        <section id="result-container" class="hidden bg-slate-800 border border-slate-700 rounded-2xl p-10 text-center shadow-2xl">
+            <h2 class="text-4xl font-black text-white mb-6 uppercase italic tracking-widest">Mission Complete</h2>
+            <div class="text-slate-400 mb-2 font-bold">最終測驗得分</div>
+            <div id="final-score" class="text-7xl font-mono font-black text-amber-400 mb-8 drop-shadow-lg">150</div>
+            
+            <div id="result-comment" class="text-xl md:text-2xl font-bold p-6 bg-slate-900 rounded-xl mb-10 text-cyan-300">
+                <!-- 評語 -->
+            </div>
+
+            <button onclick="location.reload()" class="w-full py-4 bg-slate-700 hover:bg-slate-600 text-white font-bold rounded-xl transition-all border border-slate-500">
+                RESTART CHALLENGE ↺
+            </button>
+        </section>
+    </main>
+
+    <footer class="mt-auto py-8 text-slate-500 text-[10px] font-bold tracking-[0.3em] uppercase">
+        System Core v2.0 // Math Challenge Engine
+    </footer>
+
+    <script>
+        /**
+         * 題庫資料格式說明：
+         * q: 題目 (支援 MathML)
+         * o: 選項陣列 ( index 0 固定為正確答案 )
+         * exp: 解答說明
+         */
+
+        // --- 基礎題庫 (10題) ---
+        const easyQuestions = [
+            {
+                q: "若 <math><mi>x</mi><mo>+</mo><mn>15</mn><mo>=</mo><mn>32</mn></math>，則 <math><mi>x</mi></math> 為多少？",
+                o: ["17", "15", "47"],
+                exp: "移項處理：32 - 15 = 17。"
+            },
+            {
+                q: "計算：<math><mn>12</mn><mo>×</mo><mn>5</mn><mo>÷</mo><mn>4</mn></math> 的結果是多少？",
+                o: ["15", "12", "20"],
+                exp: "由左至右計算：60 ÷ 4 = 15。"
+            },
+            {
+                q: "長方形的長為 8，寬為 5，則其周長為多少？",
+                o: ["26", "40", "13"],
+                exp: "周長 = (長 + 寬) × 2 = (8 + 5) × 2 = 26。"
+            },
+            {
+                q: "將 <math><mfrac><mn>3</mn><mn>4</mn></mfrac></math> 換算成百分比是多少？",
+                o: ["75%", "34%", "43%"],
+                exp: "3 ÷ 4 = 0.75，即為 75%。"
+            },
+            {
+                q: "一個三角形的三個內角和是多少度？",
+                o: ["180°", "360°", "90°"],
+                exp: "平面幾何中，任何三角形的內角和恆為 180 度。"
+            },
+            {
+                q: "計算：<math><msup><mn>2</mn><mn>3</mn></msup><mo>+</mo><mn>4</mn></math> 的值為？",
+                o: ["12", "10", "14"],
+                exp: "2 的 3 次方是 8，8 + 4 = 12。"
+            },
+            {
+                q: "若一打鉛筆有 12 支，那 5 打共有幾支？",
+                o: ["60", "50", "72"],
+                exp: "12 × 5 = 60。"
+            },
+            {
+                q: "圓形的直徑是 10 單位，則半徑是多少？",
+                o: ["5", "20", "10"],
+                exp: "半徑是直徑的一半，即 10 ÷ 2 = 5。"
+            },
+            {
+                q: "小明有 150 元，買了 3 顆各 25 元的蘋果，還剩多少錢？",
+                o: ["75", "100", "125"],
+                exp: "150 - (25 × 3) = 150 - 75 = 75 元。"
+            },
+            {
+                q: "下列哪一個數字是質數？",
+                o: ["17", "15", "21"],
+                exp: "17 只能被 1 和 17 整除，是質數。"
+            }
+        ];
+
+        // --- 進階題庫 (5題) ---
+        const hardQuestions = [
+            {
+                q: "若直角三角形兩股長分別為 3 和 4，則斜邊長為？",
+                o: ["5", "7", "6"],
+                exp: "根據畢氏定理：3² + 4² = 9 + 16 = 25，√25 = 5。"
+            },
+            {
+                q: "解方程式：<math><mn>2</mn><mi>x</mi><mo>-</mo><mn>8</mn><mo>=</mo><mn>4</mn><mi>x</mi><mo>+</mo><mn>2</mn></math>，則 <math><mi>x</mi></math> = ?",
+                o: ["-5", "5", "3"],
+                exp: "移項得 -10 = 2x，故 x = -5。"
+            },
+            {
+                q: "一個圓的半徑為 10，則其面積約為多少？(π以3.14計)",
+                o: ["314", "62.8", "100"],
+                exp: "面積 = πr² = 3.14 × 10² = 314。"
+            },
+            {
+                q: "等差數列 2, 5, 8, ... 的第 10 項是多少？",
+                o: ["29", "27", "31"],
+                exp: "首項 a=2，公差 d=3。第10項 = 2 + (10-1)×3 = 2 + 27 = 29。"
+            },
+            {
+                q: "若 <math><mi>a</mi><mo>:</mo><mi>b</mi><mo>=</mo><mn>3</mn><mo>:</mo><mn>4</mn></math> 且 <math><mi>a</mi><mo>+</mo><mi>b</mi><mo>=</mo><mn>35</mn></math>，則 <math><mi>a</mi></math> 為？",
+                o: ["15", "20", "10"],
+                exp: "設 a=3k, b=4k，則 7k=35, k=5。故 a = 3×5 = 15。"
+            }
+        ];
+
+        // --- 核心邏輯 ---
+        let currentQuestions = [];
+        let currentIndex = 0;
+        let score = 0;
+        let isAnswered = false;
+
+        // 洗牌函式
+        function shuffle(array) {
+            return array.sort(() => Math.random() - 0.5);
+        }
+
+        // 初始化遊戲
+        function initGame() {
+            // 隨機抽取題目：10基礎 + 5進階
+            const poolEasy = shuffle([...easyQuestions]).slice(0, 10);
+            const poolHard = shuffle([...hardQuestions]).slice(0, 5);
+            currentQuestions = [...poolEasy, ...poolHard];
+            
+            currentIndex = 0;
+            score = 0;
+            renderQuestion();
+        }
+
+        function renderQuestion() {
+            isAnswered = false;
+            const qData = currentQuestions[currentIndex];
+            
+            // UI 更新
+            document.getElementById('question-index').innerText = `STAGE: ${String(currentIndex + 1).padStart(2, '0')} / 15`;
+            document.getElementById('progress-bar').style.width = `${(currentIndex / 15) * 100}%`;
+            document.getElementById('question-text').innerHTML = qData.q;
+            document.getElementById('score').innerText = String(score).padStart(3, '0');
+            document.getElementById('explanation-panel').classList.add('hidden');
+            document.getElementById('next-btn').classList.add('hidden');
+
+            // 難度標籤
+            const badge = document.getElementById('level-badge');
+            if(currentIndex >= 10) {
+                badge.innerText = "Advanced";
+                badge.className = "px-3 py-1 rounded text-[10px] font-black uppercase tracking-widest border border-rose-500 text-rose-500 bg-rose-500/10";
+            } else {
+                badge.innerText = "Basic";
+                badge.className = "px-3 py-1 rounded text-[10px] font-black uppercase tracking-widest border border-cyan-500 text-cyan-500 bg-cyan-500/10";
+            }
+
+            // 選項洗牌與渲染
+            const optsContainer = document.getElementById('options');
+            optsContainer.innerHTML = '';
+            
+            // 建立帶有正確標籤的原始選項
+            const originalOptions = qData.o.map((text, i) => ({ text, isCorrect: i === 0 }));
+            const shuffledOptions = shuffle([...originalOptions]);
+
+            shuffledOptions.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = "option-btn w-full text-left p-5 rounded-xl border border-slate-600 bg-slate-700/30 hover:bg-slate-700 hover:border-cyan-500 transition-all duration-200 group flex justify-between items-center";
+                btn.innerHTML = `<span>${opt.text}</span><span class="opacity-0 group-hover:opacity-100 transition-opacity text-cyan-500">SELECT</span>`;
+                
+                btn.onclick = () => handleAnswer(btn, opt.isCorrect, qData.exp);
+                optsContainer.appendChild(btn);
+            });
+        }
+
+        function handleAnswer(selectedBtn, isCorrect, exp) {
+            if (isAnswered) return;
+            isAnswered = true;
+
+            const btns = document.querySelectorAll('.option-btn');
+            
+            if (isCorrect) {
+                score += 10;
+                selectedBtn.classList.add('glow-correct', 'bg-emerald-500/20', 'text-emerald-400');
+                selectedBtn.innerHTML = `<span>${selectedBtn.firstChild.innerText}</span><span class="text-emerald-500 font-black">✓ CORRECT</span>`;
+            } else {
+                selectedBtn.classList.add('animate-shake', 'border-rose-500', 'bg-rose-500/10', 'text-rose-500');
+                selectedBtn.innerHTML = `<span>${selectedBtn.firstChild.innerText}</span><span class="text-rose-500 font-black">✗ ERROR</span>`;
+                
+                // 亮出正確答案
+                btns.forEach(btn => {
+                    // 這邊透過文字內容比對或事先儲存物件參考來尋找正確項
+                    // 為了簡單，我們重新掃描
+                    const currentQ = currentQuestions[currentIndex];
+                    if (btn.firstChild.innerText === currentQ.o[0]) {
+                        btn.classList.add('border-amber-500', 'text-amber-500');
+                    }
+                });
+            }
+
+            // 禁用所有按鈕
+            btns.forEach(btn => btn.disabled = true);
+
+            // 更新總分顯示
+            document.getElementById('score').innerText = String(score).padStart(3, '0');
+
+            // 顯示說明
+            document.getElementById('explanation-text').innerText = exp;
+            document.getElementById('explanation-panel').classList.remove('hidden');
+            
+            // 顯示下一步
+            const nextBtn = document.getElementById('next-btn');
+            nextBtn.classList.remove('hidden');
+            nextBtn.innerText = currentIndex === 14 ? "FINISH REPORT ❯" : "NEXT CHALLENGE ❯";
+        }
+
+        document.getElementById('next-btn').onclick = () => {
+            currentIndex++;
+            if (currentIndex < 15) {
+                renderQuestion();
+            } else {
+                showFinalResult();
+            }
+        };
+
+        function showFinalResult() {
+            document.getElementById('quiz-container').classList.add('hidden');
+            const resultCont = document.getElementById('result-container');
+            resultCont.classList.remove('hidden');
+            
+            document.getElementById('final-score').innerText = score;
+            const commentBox = document.getElementById('result-comment');
+
+            if (score >= 130) {
+                commentBox.innerText = "完美破案！你已經掌握大部分觀念。";
+                commentBox.className = "text-xl md:text-2xl font-bold p-6 bg-emerald-500/10 rounded-xl mb-10 text-emerald-400 border border-emerald-500/30";
+            } else if (score >= 90) {
+                commentBox.innerText = "表現不錯！再複習幾個觀念，就能更穩。";
+                commentBox.className = "text-xl md:text-2xl font-bold p-6 bg-cyan-500/10 rounded-xl mb-10 text-cyan-400 border border-cyan-500/30";
+            } else {
+                commentBox.innerText = "線索還有點混亂，重新挑戰一次，下一輪就能抓到關鍵重點。";
+                commentBox.className = "text-xl md:text-2xl font-bold p-6 bg-rose-500/10 rounded-xl mb-10 text-rose-400 border border-rose-500/30";
+            }
+        }
+
+        // 啟動
+        initGame();
+    </script>
+</body>
+</html>
